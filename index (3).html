@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pronoun Quest</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box;margin:0}body{min-height:100vh;background:linear-gradient(160deg,#14123a,#3b1d6e 55%,#0f5b78) fixed;color:#fff;font:600 16px Nunito,sans-serif;touch-action:manipulation;user-select:none}
+#app{max-width:620px;margin:auto;padding:14px}h1,h2{font-family:'Press Start 2P',monospace;text-align:center;line-height:1.6;margin:10px 0;color:#ffd24a;text-shadow:3px 3px #b3367a}h1{font-size:23px}h2{font-size:14px}
+button,input{font:800 16px Nunito,sans-serif;border:0;border-radius:14px;padding:12px}button{width:100%;margin:5px 0;background:#ffd24a;color:#1d1446;box-shadow:0 5px #b9821a;cursor:pointer}button:active{transform:translateY(3px);box-shadow:none}button:disabled{filter:grayscale(1);opacity:.55}
+.alt{background:#8fe3ff;box-shadow:0 5px #2a86ad}.ghost{background:#ffffff22;color:#fff;box-shadow:none}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile big{font-size:38px}.tile small{font-weight:600}
+.t1{background:#8fe3ff}.t2{background:#ff9fc4}.t3{background:#b8f28b}.t4{background:#d2b4ff}.t5{background:#ffab8a}
+.card{background:#fff;color:#1d1446;border-radius:18px;padding:16px;margin:8px 0;box-shadow:0 8px #0004}.c{text-align:center}.big{font-size:20px;font-weight:800}.card h2{color:#5b2bb5;text-shadow:none}
+#hud{display:flex;justify-content:space-between;background:#0006;border-radius:12px;padding:8px 12px;margin-bottom:8px}canvas{width:100%;display:block;border-radius:16px;border:4px solid #ffd24a;touch-action:none}
+#pad{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:10px;margin-top:10px}#pad button{font-size:24px;padding:20px;touch-action:none}
+#modal{position:fixed;inset:0;background:#0b0824d9;display:none;overflow:auto;padding:14px}#modal .card{max-width:520px;margin:4vh auto}
+.words{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.words button{width:auto}.mem{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mem button{min-height:82px;margin:0;font-size:15px;background:#8a5cf6;color:#fff;padding:6px}.mem .up{background:#fff;color:#1d1446}.mem .ok{background:#b8f28b;color:#1d1446;filter:none;opacity:1}
+.boss{font-size:110px;text-align:center}.bar{height:18px;background:#0006;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#ff5d73}.timer{font-weight:800;color:#d6336c}.confetti{font-size:40px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #bbb;padding:4px;text-align:center}input{width:100%;border:3px solid #5b2bb5;margin:8px 0}p{margin:6px 0}.words4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;text-align:center}.words4 button{padding:8px 2px;margin:0}.ghost2{background:#eee;box-shadow:none}</style></head><body><div id="app"></div><div id="modal"></div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),modal=$('#modal');
+const rows=[['I','me','my','mine','yo','me / a mí','mi','mío'],['you','you','your','yours','tú','te / a ti','tu','tuyo'],['he','him','his','his','él','lo / a él','su (de él)','suyo (de él)'],['she','her','her','hers','ella','la / a ella','su (de ella)','suyo (de ella)'],['it','it','its','—','eso (cosa o animal)','lo / la (cosa)','su (de cosa o animal)','(no se usa)'],['we','us','our','ours','nosotros','nos','nuestro','el nuestro'],['they','them','their','theirs','ellos','los / a ellos','su (de ellos)','suyo (de ellos)']];
+const T=['Subject pronoun','Object pronoun','Possessive adjective','Possessive pronoun'];
+const R=['Hace la acción. Va ANTES del verbo y en inglés nunca se omite.','Recibe la acción. Va DESPUÉS del verbo o de una preposición (to, for, with, from, at).','Indica dueño. SIEMPRE va seguido de un sustantivo y no cambia en plural.','Indica dueño y reemplaza al sustantivo. Va SOLO, sin sustantivo después.'];
+const F=['Subject + Verb + resto','Subject + Verb (+ preposición) + Object','Possessive adjective + Noun','Noun + be + Possessive pronoun'];
+
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+// question|answer|wrong options  (5 difficulty tiers)
+const B=[`What is the object pronoun for "I"?|me|my,mine,I
+What is the object pronoun for "he"?|him|his,he,her
+What is the possessive adjective for "we"?|our|ours,us,we
+What is the possessive adjective for "they"?|their|theirs,them,they
+What is the possessive pronoun for "she"?|hers|her,she,his
+What is the possessive pronoun for "you"?|yours|your,you,you're
+Which is the subject pronoun for "them"?|they|their,theirs,we
+___ studies English every day. (Sarah)|She|Her,Hers,He`,
+`Please come with ___. (you and I are going)|us|we,our,ours
+This present is for ___. (Tom)|him|he,his,her
+___ children are at school. (Ana and Luis)|Their|Theirs,Them,They
+That phone is ___. (it belongs to me)|mine|my,me,I
+The dog is eating ___ food.|its|it's,it,his
+___ play soccer every Sunday. (my friends)|They|Them,Their,Theirs
+Sarah called ___ last night. (her brother)|him|he,his,hers
+Which word can NOT be followed by a noun?|theirs|their,my,our`,
+`Our car is blue and ___ is red. (the car of Mary)|hers|her,she,his
+My sister and ___ are students.|I|me,my,mine
+The teacher gave the books to Leo and ___. (yourself: the speaker)|me|I,my,mine
+I like your shoes, but I prefer ___. (the shoes we own)|ours|our,us,we
+Is this pencil yours or ___? (belongs to him)|his|him,he,he's
+These are my keys. Don't touch ___!|them|they,their,theirs
+A friend of ___ lives in Quito. (I)|mine|my,me,I
+Which sentence is correct?|Those bags are theirs.|Those bags are their.,Those are theirs bags.,Those bags are them.`,
+`Between you and ___, this test is easy.|me|I,my,mine
+___ and ___ went to the park. Choose the correct pair.|He / I|Him / me,He / me,Him / I
+Her house is bigger than ___. (the house we own)|ours|our,us,we
+The cat licked ___ paw because ___ was dirty.|its / it|it's / it,its / its,it / its
+We invited ___ to ___ party. (guests: they; owner: we)|them / our|they / our,them / ours,their / us
+This isn't your notebook. ___ is over there.|Yours|Your,You,You're
+She did the homework by herself; nobody helped ___.|her|she,hers,his
+Which sentence is correct?|He and I are classmates.|Him and me are classmates.,Me and him are classmates.,He and me are classmates.`,
+`The students forgot ___ books, so the teacher lent them ___.|their / hers|theirs / her,their / her,them / hers
+"That is my seat." Rewrite: "That seat is ___."|mine|my,me,myself
+Neighbors of ___ have a dog; ___ name is Max.|ours / its|our / its,ours / it's,us / his
+You can't find your pen? Borrow one of ___. (belongs to me)|mine|my,me,I
+It was ___ who called you yesterday. (formal grammar)|she|her,hers,herself
+Let ___ go: this is between the teacher and ___.|us / me|we / I,our / me,us / I
+Which sentence has a mistake?|Me and my dad cook dinner.|I saw them at home.,The blue bike is hers.,Our dog wags its tail.
+Which sentence has NO mistake?|Its color is darker than yours.|It's color is darker than yours.,Its color is darker than your.,Its color is darker than your's.`];
+// sentence with one mistake|wrong word|correction
+const E=[`Her is my best friend|Her|She
+I love she very much|she|her
+This is me backpack|me|my
+That book is my|my|mine`,
+`Them play basketball after class|Them|They
+Can you help we today|we|us
+The house is ours house|ours|our
+This ruler is your|your|yours`,
+`My mother and me cook together|me|I
+The bird is in it's nest|it's|its
+Those shoes are her|her|hers
+We visited they last week|they|them`,
+`The teacher spoke to he and me|he|him
+Our classroom is bigger than their|their|theirs
+Him and I are on the same team|Him|He
+Is this jacket your's|your's|yours`,
+`Between you and I the exam was hard|I|me
+The girls finished theirs project early|theirs|their
+A cousin of my is visiting us|my|mine
+It is a secret between she and him|she|her`].map(t=>t.split('\n').map(l=>l.split('|')));
+// sentences; word after / is a trap
+const W=[['I love my family','She is my sister','He calls me','We like our school'],['Their dog follows them everywhere','This red pencil is mine','Please give us your address','She helps him with his homework'],['The blue bag is hers/her','We invited them to our party/they','My father and I wash his car/me','Is that new phone yours/your'],['Our teacher gave us their old books/theirs','The cat hurt its paw yesterday/it\'s','He told me that the seat was mine/my','They want her to sit with them/she'],['Your house is small but ours is smaller/our','She lent me hers because I lost mine/my','Between you and me his idea is better/I','Their parents and ours are meeting us today/we']];
+const G6=['Coin Quest','🪙','Run, jump and answer'],GAMES=[G6,['Word Rain','🌧️','Catch the right word'],['Memory Match','🧠','Find the pairs'],['Sentence Builder','🧱','Build it, avoid traps'],['Grammar Detective','🔍','Find the mistake'],['Boss Battle','🐲','Beat the clock']];
+const q=s=>{const[t,a,w]=s.split('|');return{q:t,a,o:shuf([a,...w.split(',')]),why:'Subject: before the verb. Object: after a verb or preposition. Possessive adjective: needs a noun. Possessive pronoun: stands alone.'}};
+const bank=(l,n)=>shuf([...B[l].split('\n'),...shuf(B[Math.max(0,l-1)].split('\n')).slice(0,3)]).slice(0,n).map(q);
+const SHOP=[['c','Red hero','#ff5d73',0],['c','Blue hero','#4d8dff',30],['c','Green hero','#2ecc71',30],['c','Purple hero','#b56cff',60],['c','Golden hero','#ffc233',200],['h','No hat','',0],['h','Cap','cap',40],['h','Crown','crown',150],['h','Wizard hat','wiz',90],['x','Extra heart','heart',120],['x','Coin magnet','magnet',100],['x','Extra time +5s','time',120]];
+let S={coins:0,best:{},own:['#ff5d73',''],c:'#ff5d73',h:''};
+try{const o=JSON.parse(localStorage.getItem('pq')||'{}');Object.assign(S,o);S.best=S.best||{};if(!S.own.includes(S.c)){S.own.push(S.c)}}catch(e){}
+const save=()=>{try{localStorage.setItem('pq',JSON.stringify(S))}catch(e){}};
+let G=null,keys={},raf,tm,ac;
+const beep=f=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}};
+const btn=(t,f,cl='')=>{const b=document.createElement('button');b.innerHTML=t;b.className=cl;b.onclick=f;return b};
+const el=(h,cl='')=>{const d=document.createElement('div');d.innerHTML=h;d.className=cl;return d};
+function screen(h){try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);clearInterval(tm);G=null;keys={};modal.style.display='none';app.innerHTML=h;scrollTo(0,0)}
+const stars=g=>[0,1,2,3,4].reduce((a,l)=>a+(S.best[g+'-'+l]||0),0);
+function menu(){screen(`<h1>Pronoun Quest</h1><p class="c">🪙 ${S.coins}  ⭐ ${GAMES.reduce((a,x,i)=>a+stars(i),0)}/90</p>`);const g=el('','grid');
+GAMES.forEach(([n,ic,d],i)=>g.append(btn(`<big>${ic}</big><br>${n}<br><small>${d}<br>⭐ ${stars(i)}/15</small>`,()=>levels(i),'tile t'+i)));
+app.append(g,btn('📚 Lesson: all the grammar',()=>lesson(()=>app.append(btn('Volver',menu))),'alt'),sound(),btn('🛒 Tienda',shop),btn('📖 Guía de estudio',guide,'alt'),btn('🏆 Premios',prizes,'alt'))}
+function levels(g){screen(`<h2>${GAMES[g][1]} ${GAMES[g][0]}</h2>`);['Easy','Medium','Hard','Expert','Master'].forEach((n,l)=>{const lock=l&&!S.best[g+'-'+(l-1)];const b=btn(`Level ${l+1}: ${n} ${lock?'🔒':'⭐'.repeat(S.best[g+'-'+l]||0)}`,()=>start(g,l));b.disabled=!!lock;app.append(b)});app.append(btn('Volver',menu,'alt'))}
+function shop(){screen(`<h2>Tienda</h2><p class="c">🪙 ${S.coins}</p>`);const g=el('','grid');SHOP.forEach(([k,n,v,p])=>{const has=S.own.includes(v),on=k!='x'&&S[k]==v;const b=btn(`${k=='c'?`<span style="color:${v}">⬤</span><br>`:''}${n}<br><small>${on?'En uso':has?(k=='x'?'Activo':'Usar'):'🪙 '+p}</small>`,()=>{if(!has){S.coins-=p;S.own.push(v);beep(880)}if(k!='x')S[k]=v;save();shop()},'alt');b.disabled=!has&&S.coins<p;g.append(b)});app.append(g,btn('Volver',menu))}
+const table=()=>`<table><tr><th>Subject</th><th>Object</th><th>Poss. adj.</th><th>Poss. pron.</th></tr>${rows.map(r=>'<tr>'+[0,1,2,3].map(i=>`<td><b>${r[i]}</b><br><small>${r[i+4]}</small></td>`).join('')+'</tr>').join('')}</table>`;
+function guide(){screen('<h2>Guía de estudio</h2>');const ex=['She studies English. They play soccer every Sunday.','Sarah called him. Please come with us.','My phone is on the table. Their children are at school.','That phone is mine. Our car is blue, and hers is red.'];
+app.insertAdjacentHTML('beforeend',`<div class="card">${table()}</div>`+T.map((t,i)=>`<div class="card"><b>${t}</b><p>${R[i]}</p><p>Fórmula: ${F[i]}</p><p><i>${ex[i]}</i></p></div>`).join('')+'<div class="card"><b>Compara</b><p>He lives here. I saw him yesterday. That is his jacket. That jacket is his.</p></div>');app.append(btn('Volver',menu,'alt'))}
+
+function prizes(){const n=Object.keys(S.best).length;screen('<h2>Premios</h2>'+[['🥉 Rookie',3],['🥈 Explorer',10],['🥇 Expert',20],['🏆 Grammar Legend',30]].map(([t,k])=>`<div class="card">${n>=k?t:'🔒 '+t+': '+Math.min(n,k)+'/'+k+' levels'}</div>`).join(''));app.append(btn('Volver',menu))}
+function close(){modal.style.display='none';keys={}}
+function ask(h,opts){modal.innerHTML='';const c=el(h,'card');modal.append(c);modal.style.display='block';opts.forEach(([t,f])=>c.append(btn(t,f)));return c}
+const hud=()=>$('#hud').innerHTML=`<span>Lv ${G.l+1}</span><span>${'❤️'.repeat(Math.max(0,G.hp))}</span><span>🪙 ${S.coins}</span><span>${G.done}/${G.total}</span>`;
+
+const EN=[['Subject pronouns','do the action. Before the verb.','Subject + verb','She studies English.'],['Object pronouns','receive the action. After a verb or preposition.','Verb / preposition + object','Sarah called him. Come with us.'],['Possessive adjectives','show the owner. Always before a noun.','Adjective + noun','My phone. Their children.'],['Possessive pronouns','replace the noun. They stand alone.','Noun + be + pronoun','That phone is mine.']];
+const MORE=[["Reflexive pronouns","myself, yourself, himself, herself, itself, ourselves, yourselves, themselves. Use them when subject and object are the same."],["Possessive 's","Ana's bag = her bag. My parents' house = their house."],["Whose?","Whose book is this? It is mine. (who's = who is)"],["It's vs its","it's = it is. its = possessive."]];
+const X=`I taught ___ to play the guitar.|myself|me,my,mine
+She looked at ___ in the mirror.|herself|her,hers,she
+The boys made the cake by ___.|themselves|them,theirs,their
+We really enjoyed ___ at the party.|ourselves|us,our,ours
+This is ___ bike. (Carlos)|Carlos's|Carlos,Carloses,his's
+The ___ room is big. (two sisters)|sisters'|sister's,sisters,sisters's
+___ backpack is this?|Whose|Who's,Who,Whom
+___ going to rain today.|It's|Its,It,Its'
+He cut ___ while cooking.|himself|him,his,hisself
+The robot can turn ___ off.|itself|it,its,it's`.split('\n');
+const SA=`___ studies English. (Sarah)|She|0
+___ play soccer every Sunday. (the boys)|They|0
+___ am a student.|I|0
+___ are my friend. (the person I am talking to)|You|0
+___ lives here. (Carlos)|He|0
+___ is a small dog. (the animal)|It|0
+___ are classmates. (Ana and I)|We|0
+My mom loves ___. (the speaker)|me|1
+I want to help ___. (the person I am talking to)|you|1
+Sarah called ___. (Tom)|him|1
+This gift is for ___. (Lucy)|her|1
+I have a book. I read ___. (the book)|it|1
+Please come with ___. (Ana and I)|us|1
+Look at ___! (the girls)|them|1`.split('\n');
+const SB=`___ phone is on the table. (I)|My|2
+Is this ___ pencil? (you)|your|2
+That is ___ jacket. (Tom)|his|2
+___ mother is a doctor. (Lucy)|Her|2
+The cat drinks ___ milk. (the cat)|its|2
+___ house is big. (Ana and I)|Our|2
+___ children are at school. (the neighbors)|Their|2
+That phone is ___. (I)|mine|3
+Is this pen ___? (you)|yours|3
+That jacket is ___. (Tom)|his|3
+Our car is blue, and ___ is red. (Lucy)|hers|3
+This classroom is ___. (Ana and I)|ours|3
+Those bags are ___. (the girls)|theirs|3`.split('\n');
+const fill=l=>l.map(s=>{const[t,a,c]=s.split('|'),cap=a!='I'&&a[0]<'a';const r=rows.find(r=>r[+c].toLowerCase()==a.toLowerCase());const pool=[...new Set([...r.slice(0,4),...shuf(rows).map(x=>x[+c])].filter(x=>x!='—').map(x=>cap?x[0].toUpperCase()+x.slice(1):x))].filter(x=>x!=a);return{q:t,a,o:shuf([a,...shuf(pool).slice(0,3)])}});
+function deck(l){const P=shuf([0,1,2,3,4,5,6]),all=[...SA,...SB];let n=0;const out=[];for(let t=0;t<4;t++)for(let k=0;k<2;k++){let p=P[n++%7];if(t==3&&p==4)p=P[n++%7];const s=all.find(s=>{const[,a,c]=s.split('|');return+c==t&&a.toLowerCase()==rows[p][t].toLowerCase()});const x=fill([s])[0];x.why=EN[t][0]+' '+EN[t][1];out.push(x)}return shuf([...out,...shuf(B[l].split('\n')).slice(0,2).map(q),...shuf(X).slice(0,2).map(q)])}
+let voice=1,song=0;
+const say=t=>{if(!voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/_+/g,' blank ').replace(/\(.*?\)/g,''));u.lang='en-US';u.rate=.85;speechSynthesis.speak(u)}catch(e){}};
+const jingle=a=>a.forEach((f,i)=>setTimeout(()=>beep(f),i*130));
+let note=0;function music(b){if(song){clearInterval(song);song=0;b.textContent='🎵 Música: no'}else{song=setInterval(()=>{if(voice)beep([262,330,392,330,294,349,440,349][note++%8])},320);b.textContent='🎵 Música: sí'}}
+const sound=()=>{const g=el('','grid'),m=btn('🎵 Música: '+(song?'sí':'no'),e=>music(e.currentTarget),'ghost'),v=btn('🔊 Sonido: '+(voice?'sí':'no'),e=>{voice^=1;e.currentTarget.textContent='🔊 Sonido: '+(voice?'sí':'no')},'ghost');g.append(v,m);return g};
+function lesson(back){screen('<h2>Mini lesson</h2><p class="c">Tap a word to hear it.</p>');const t=el('','card'),grid=el('','words4');['Subject','Object','Adjective','Pronoun'].forEach(x=>grid.append(el('<b>'+x+'</b>')));rows.forEach(r=>[0,1,2,3].forEach(i=>grid.append(btn(r[i],()=>say(r[i]=='—'?'not used':r[i]),'alt'))));t.append(grid);app.append(t);
+EN.forEach(([n,d,f,ex])=>{const c=el(`<b>${n}</b><p>They ${d}</p><p>Formula: ${f}</p><p><i>${ex}</i></p>`,'card');c.append(btn('🔊 Listen',()=>say(n+'. They '+d+' '+ex),'alt'));app.append(c)});MORE.forEach(([n,d])=>app.append(el(`<b>${n}</b><p>${d}</p>`,'card')));back()}
+function start(g,l){lesson(()=>{const top=()=>play(g,l);app.append(btn('▶ Play level '+(l+1),top),btn('Volver',()=>levels(g),'ghost'))})}
+function play(g,l){screen(`<h2>${GAMES[g][1]} ${GAMES[g][0]}</h2><div id="hud"></div><div id="stage"></div>`);G={g,l,hp:S.own.includes('heart')?4:3,miss:0,done:0,total:1,extra:S.own.includes('time')?5:0};[coin,rain,memory,builder,detective,boss][g]();if(G)hud();app.append(btn('Salir al menú',menu,'ghost'))}
+function good(){G.done++;S.coins+=5+G.l;save();beep(880);hud()}
+function bad(){G.hp--;G.miss++;beep(160);hud();if(G.hp<=0){const{g,l}=G;clearInterval(tm);G.pause=1;ask('<h2>Game over</h2><p>No hearts left. Try again!</p>',[['Reintentar',()=>play(g,l)],['Menú',menu]]);return true}}
+function win(){const{g,l,miss}=G,st=!miss?3:miss<3?2:1,bonus=st*10*(l+1),k=g+'-'+l;S.coins+=bonus;S.best[k]=Math.max(S.best[k]||0,st);save();clearInterval(tm);G.pause=1;jingle([523,659,784,1047]);
+ask(`<div class="confetti">🎉✨🎊</div><h2>Level complete!</h2><p class="c big">${'⭐'.repeat(st)}</p><p class="c">+${bonus} coins</p>`,[...(l<4?[['Siguiente nivel',()=>start(g,l+1)]]:[]),['Tienda',shop],['Menú',menu]])}
+// shared question popup
+function quiz(x,after,secs){let used=0;const c=ask(`<p class="timer"></p><p class="big">${x.q}</p>`,[]);c.append(btn('🔊 Listen',()=>say(x.q),'ghost2'));say(x.q);const answer=v=>{if(used++)return;clearInterval(tm);const ok=v==x.a;const next=()=>{close();after(ok)};say(x.q.includes('___')?x.q.replace('___',x.a):x.a);if(ok){next()}else ask(`<h2>${v==null?"Time's up":'Not quite'}</h2><p>Correct answer: <b>${x.a}</b></p><p>${x.why}</p>`,[['Continue',next]])};
+x.o.forEach(o=>c.append(btn(o,()=>answer(o),'alt')));if(secs){let t=secs+G.extra;const show=()=>c.querySelector('.timer').textContent='⏱ '+t;show();tm=setInterval(()=>{t--;show();if(t<=0)answer(null)},1000)}}
+function boss(){const list=shuf([...deck(G.l),...bank(4,G.l+1)]);G.total=list.length;const s=$('#stage');const turn=()=>{const hp=100-Math.round(G.done/G.total*100);s.innerHTML=`<div class="boss">${['🐸','🦂','🐺','🦖','🐲'][G.l]}</div><div class="bar"><i style="width:${hp}%"></i></div>`;const x=list[0];quiz(x,ok=>{if(ok){list.shift();good();if(!list.length)return win()}else{list.push(list.shift());if(bad())return}turn()},22-G.l*3)};turn()}
+function rain(){const list=deck(G.l);G.total=list.length;$('#stage').innerHTML='<div class="card big" id="rq"></div><canvas width="360" height="420"></canvas>';const cv=$('canvas'),c=cv.getContext('2d');let bx=180,drops=[];
+const next=()=>{const x=list[0];$('#rq').textContent=x.q;say(x.q);$('#rq').onclick=()=>say(x.q);const col=shuf(x.o.map((_,i)=>i));drops=x.o.map((w,i)=>({w,x:45+col[i]*90,y:-30-Math.random()*(120+G.l*30)}))};
+const move=e=>{const r=cv.getBoundingClientRect();bx=(e.clientX-r.left)/r.width*360};cv.onpointerdown=cv.onpointermove=move;next();let last=0;
+G.tick=t=>{if(!G||G.pause)return;const dt=Math.min(3,(t-last)/16||1);last=t;if(keys.l)bx-=6*dt;if(keys.r)bx+=6*dt;c.fillStyle='#14123a';c.fillRect(0,0,360,420);c.fillStyle='#ffffff55';for(let i=0;i<30;i++)c.fillRect(i*97%360,(i*53+t/12)%420,2,8);
+c.textAlign='center';c.font='800 13px Nunito,sans-serif';for(const d of drops){d.y+=(.8+G.l*.28)*dt;c.fillStyle='#fff';c.fillRect(d.x-43,d.y-15,86,30);c.fillStyle='#14123a';c.fillText(d.w,d.x,d.y+5,82);if(d.y>440)d.y=-40;
+if(d.y>370&&d.y<400&&Math.abs(d.x-bx)<45){const x=list[0];if(d.w==x.a){list.shift();good();if(!list.length)return win();next()}else{d.y=-200;if(bad())return}break}}
+c.fillStyle=S.c;c.fillRect(bx-32,388,64,22);c.fillStyle='#ffc233';c.fillRect(bx-36,384,72,6);raf=requestAnimationFrame(G.tick)};raf=requestAnimationFrame(G.tick)}
+function memory(){const N=['subject','object','adjective','pronoun'],C=[[0,1],[0,2],[2,3],[1,3],[0,3],[1,2]];const card=(r,t)=>`${r[t]}<br><small>${N[t]}<br>(${r[0]})</small>`;const pairs=shuf(rows).map((r,i)=>{let[x,y]=C[(i+G.l)%6];if(r[0]=='it'&&y==3){x=0;y=2}return[card(r,x),card(r,y)]});
+G.total=pairs.length;const g=el('','mem');$('#stage').append(g);let open=[],tries=0;shuf(pairs.flatMap((p,i)=>[[p[0],i],[p[1],i]])).forEach(([txt,id])=>{const b=btn('?',()=>{if(open.length>1||b.disabled||open.some(o=>o.b==b))return;b.innerHTML=txt;b.className='up';open.push({b,id});if(open.length<2)return;const[x,y]=open;if(x.id==y.id){x.b.disabled=y.b.disabled=true;x.b.className=y.b.className='ok';say(x.b.firstChild.textContent);open=[];good();if(G.done==G.total)win()}else{const me=G;setTimeout(()=>{if(G!=me)return;[x,y].forEach(o=>{o.b.innerHTML='?';o.b.className=''});open=[];if(++tries>pairs.length-G.l){tries=0;bad()}},900)}});g.append(b)})}
+function builder(){const list=shuf([...W[G.l],...[0,1,2,3].map(t=>{const[s,a]=shuf([...SA,...SB].filter(x=>x.endsWith('|'+t)))[0].split('|');return s.replace(/ \(.*?\)/,'').replace('___',a).replace(/[.?!]$/,'')})]);G.total=list.length;const s=$('#stage');const turn=()=>{const[raw,trap]=list[0].split('/'),words=shuf([...raw.split(' '),...(trap?[trap]:[])]),out=[];clearInterval(tm);s.innerHTML=`<div class="card"><p class="timer"></p><p>Build the sentence.${trap?' One word is a trap!':''}</p><p class="big" id="line">…</p></div>`;const box=el('','words');s.append(box);
+const show=()=>$('#line').textContent=out.map(b=>b.textContent).join(' ')||'…';words.forEach(w=>box.append(btn(w,e=>{e.currentTarget.disabled=true;out.push(e.currentTarget);show()},'alt')));
+const fail=()=>{clearInterval(tm);if(bad())return;ask(`<p>Correct sentence:</p><p class="big">${raw}</p>`,[['Continue',()=>{close();list.push(list.shift());turn()}]])};
+s.append(btn('Borrar',()=>{out.forEach(b=>b.disabled=false);out.length=0;show()},'ghost'),btn('Check',()=>{if(out.map(b=>b.textContent).join(' ')!=raw)return fail();clearInterval(tm);say(raw);list.shift();good();list.length?turn():win()}));
+if(G.l>1){let t=50-G.l*7+G.extra;tm=setInterval(()=>{$('.timer').textContent='⏱ '+--t;if(t<=0)fail()},1000)}};turn()}
+function detective(){const list=shuf([...E[G.l],...shuf(E[(G.l+1)%5]).slice(0,2),...shuf(E[(G.l+4)%5]).slice(0,2)]);G.total=list.length;const s=$('#stage');const turn=()=>{const[sen,w,fix]=list[0];s.innerHTML='<div class="card"><p>Tap the word with the mistake.</p></div>';const box=el('','words');s.append(box);
+const solved=()=>{say(sen.replace(w,fix));list.shift();good();list.length?turn():win()};const retry=()=>{ask(`<p>"${w}" should be <b>${fix}</b></p>`,[['Continue',()=>{close();list.push(list.shift());turn()}]])};
+sen.split(' ').forEach(x=>box.append(btn(x,()=>{if(x!=w){if(!bad())retry();return}if(G.l<2){quiz({q:`Fix it: "${sen}"`,a:fix,o:shuf([...new Set([fix,w,...shuf(['I','me','my','mine','she','her','hers','they','them','their','theirs','yours','its','us','our'])])]).slice(0,4),why:'Check the word position.'},ok=>{if(ok)solved();else if(!bad()){list.push(list.shift());turn()}})}else{const c=ask(`<p>Type the correct word instead of "${w}":</p>`,[]),n=document.createElement('input');n.autocapitalize='off';c.append(n,btn('Check',()=>{if(!n.value.trim())return;close();if(n.value.trim().toLowerCase()==fix.toLowerCase())solved();else if(!bad())retry()}))}},'alt')))};turn()}
+function coin(){const qs=deck(G.l);G.total=qs.length;const len=420+qs.length*380;$('#stage').innerHTML='<canvas width="480" height="270"></canvas><div id="pad"><button data-k="l">◀</button><button data-k="r">▶</button><button data-k="j">▲ Jump</button></div>';
+document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=0});
+const coins=[],plats=[],foes=[],gates=qs.map((q,n)=>({x:420+n*380,q,done:0}));gates.forEach((g,n)=>{const x=g.x-300;plats.push({x:x+90,y:170,w:80});for(let k=0;k<4;k++)coins.push({x:x+95+k*20,y:148},{x:x+190+k*20,y:185});if(G.l)foes.push({x0:x+200,x:x+200,inv:0})});
+Object.assign(G,{len,coins,plats,gates,foes,safe:0,p:{x:30,y:200,vy:0,ground:1},cv:$('canvas')});const me=G;let prev=performance.now();const loop=()=>{if(G!=me)return;const now=performance.now();if(now-prev>100)prev=now-16;while(now-prev>=16){prev+=16;if(!G.pause)step()}if(G==me){draw();raf=requestAnimationFrame(loop)}};loop()}
+function step(){const p=G.p,old=p.y;p.x=Math.max(10,p.x+((keys.r?1:0)-(keys.l?1:0))*2.6);if(keys.j&&p.ground){p.vy=-8.2;p.ground=0;beep(440)}p.vy+=.38;p.y+=p.vy;p.ground=0;if(p.y>=220){p.y=220;p.vy=0;p.ground=1}
+for(const q of G.plats)if(p.vy>=0&&old<=q.y-20&&p.y>=q.y-20&&p.x+8>q.x&&p.x-8<q.x+q.w){p.y=q.y-20;p.vy=0;p.ground=1}
+const rad=S.own.includes('magnet')?55:18;G.coins=G.coins.filter(c=>{if(Math.hypot(c.x-p.x,c.y-p.y)<rad){S.coins++;beep(990);save();hud();return false}return true});
+if(G.safe)G.safe--;for(const f of G.foes){f.x=f.x0+Math.sin(Date.now()/(900-G.l*120))*35;if(!G.safe&&Math.abs(f.x-p.x)<15&&p.y>205){G.safe=100;if(bad())return}}
+const g=G.gates.find(g=>!g.done);if(g&&p.x>g.x-14){p.x=g.x-14;G.pause=1;keys={};quiz(g.q,ok=>{if(ok){g.done=1;good()}else{p.x-=60;g.q.o=shuf(g.q.o);if(bad())return}G.pause=0},G.l>1?28-G.l*3:0)}else if(!g&&p.x>G.len-60)win()}
+function draw(){const c=G.cv.getContext('2d'),p=G.p,cam=Math.max(0,p.x-150),R_=(col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)};
+const night=G.l>2;R_(night?'#3b2f6b':'#5ec8ff',0,0,480,270);for(let k=0;k<6;k++){const x=((k*140-cam*.3)%840+840)%840-100;R_('#ffffffaa',x,30+k%3*22,50,12);R_(night?'#2a2450':'#8ed081',x+40,190,70,50)}
+R_('#3fa34d',0,230,480,8);R_('#c8553d',0,238,480,32);for(let x=-(cam%32);x<480;x+=32)R_('#8f3a29',x,238,2,32);
+G.plats.forEach(q=>{R_('#c8553d',q.x-cam,q.y,q.w,12);R_('#ffcc33',q.x-cam,q.y,q.w,3)});G.coins.forEach(k=>{R_('#b8860b',k.x-cam-5,k.y-6,10,12);R_('#ffe066',k.x-cam-3,k.y-4,5,8)});
+G.gates.forEach(g=>{const x=g.x-cam;if(!g.done){R_('#1b1b3a',x,150,18,80);R_('#ffcc33',x+2,152,14,14);c.fillStyle='#1b1b3a';c.font='bold 13px monospace';c.fillText('?',x+5,164)}});
+G.foes.forEach(f=>{const x=f.x-cam;R_('#7b2cbf',x-9,218,18,12);R_('#fff',x-5,221,3,3);R_('#fff',x+3,221,3,3)});const f=G.len-cam;R_('#fff',f,120,4,110);R_('#e5484d',f+4,120,30,20);
+const x=p.x-cam,y=p.y-20,walk=(keys.l||keys.r)&&Math.floor(p.x/8)%2;R_(S.c,x-9,y+12,18,13);R_('#ffd3a8',x-7,y,14,12);R_('#1b1b3a',x+(keys.l?-5:1),y+4,3,3);R_('#1b1b3a',x-8,y+25,6,5-walk*2);R_('#1b1b3a',x+2,y+25,6,3+walk*2);
+if(S.h=='cap'){R_('#1b1b3a',x-8,y-4,16,5);R_('#1b1b3a',x+6,y-1,7,2)}if(S.h=='crown'){R_('#ffcc33',x-7,y-4,14,4);[-7,-1,5].forEach(d=>R_('#ffcc33',x+d,y-8,2,4))}if(S.h=='wiz'){R_('#5b3fbf',x-10,y-2,20,3);R_('#5b3fbf',x-6,y-9,12,7);R_('#5b3fbf',x-2,y-16,5,7)}}
+
+const map={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'j',' ':'j'};
+onkeydown=e=>{if(G&&!G.pause&&map[e.key]&&e.target.tagName!='INPUT'){keys[map[e.key]]=1;e.preventDefault()}};onkeyup=e=>{if(map[e.key])keys[map[e.key]]=0};
+menu();
+</script></body></html>
